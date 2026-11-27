@@ -1,0 +1,1206 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Dekso Engine App</title>
+<meta name="theme-color" content="#202027">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dekso Engine">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#202027;color:white;font-family:Arial,sans-serif;overflow:hidden}
+button,input{font:inherit}
+button{background:#393944;color:white;border:0;padding:9px 12px;border-radius:4px;cursor:pointer;flex-shrink:0}
+button:active{background:#62518c}
+#toolbar{height:48px;background:#292932;display:flex;align-items:center;gap:6px;padding:5px;overflow-x:auto;white-space:nowrap}
+#status{margin-left:auto;padding:0 12px;font-size:12px}
+#main{display:flex;height:calc(100dvh - 48px)}
+.panel{width:220px;min-width:190px;background:#292932;overflow-y:auto;padding:12px}
+.panel h3{font-size:13px;margin:5px 0 15px;color:#ccccdd}
+#viewport{flex:1;min-width:0;position:relative;background:#17171e;overflow:hidden}
+#viewport canvas{display:block;width:100%;height:100%;touch-action:none}
+.object{padding:9px;margin-bottom:4px;background:#202027;border-radius:4px;cursor:pointer;font-size:13px}
+.object.selected{background:#62518c}
+.field{margin-bottom:12px}
+.field label{display:block;color:#aaaaaa;font-size:12px;margin-bottom:5px}
+.vector{display:flex;gap:4px}
+.vector input{width:33.33%;min-width:0}
+input{background:#1b1b22;color:white;border:1px solid #454550;padding:7px;border-radius:3px;width:100%;min-width:0}
+input[type=color]{height:38px}
+input[type=checkbox]{width:auto}
+.component{margin:12px 0;font-size:13px}
+.delete{background:#773333;width:100%;margin-top:15px}
+.add-component{width:100%;margin:5px 0 12px;background:#45405b}
+.component-box{background:#202027;border:1px solid #454550;border-radius:5px;padding:10px;margin:8px 0}
+.script-header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.script-header strong{font-size:14px}
+.small-button{padding:5px 8px;font-size:11px}
+.setting-note{font-size:11px;color:#9999aa;margin:5px 0 10px;line-height:1.4}
+#mobilePanels{display:none}
+#mobileControls{display:none;position:absolute;inset:0;z-index:4;pointer-events:none}
+#moveControls{position:absolute;left:15px;bottom:20px;display:grid;grid-template-columns:48px 48px 48px;grid-template-rows:48px 48px;gap:5px;pointer-events:auto}
+#moveControls button,#jumpButton,#grabButton,#throwButton{background:#292932dd;border:1px solid #777788;font-size:16px;padding:0;touch-action:none;user-select:none}
+#moveUp{grid-column:2;grid-row:1}
+#moveLeft{grid-column:1;grid-row:2}
+#moveDown{grid-column:2;grid-row:2}
+#moveRight{grid-column:3;grid-row:2}
+#jumpButton{position:absolute;right:18px;bottom:22px;width:62px;height:62px;border-radius:50%;pointer-events:auto}
+#grabButton{position:absolute;right:90px;bottom:90px;width:65px;height:48px;border-radius:8px;pointer-events:auto}
+#throwButton{position:absolute;right:18px;bottom:100px;width:65px;height:48px;border-radius:8px;pointer-events:auto}
+#gameHelp{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:#17171ecc;padding:8px 12px;border-radius:5px;font-size:12px;pointer-events:none;white-space:nowrap;display:none;z-index:3}
+#deathOverlay{
+display:none;
+position:absolute;
+inset:0;
+z-index:10;
+background:rgba(0,0,0,0.88);
+align-items:center;
+justify-content:center;
+pointer-events:none;
+}
+#deathOverlay span{
+color:#fff;
+font-family:Arial,sans-serif;
+font-size:16px;
+font-weight:400;
+letter-spacing:0;
+}
+
+html,body{width:100%;height:100%;height:100dvh}
+button{touch-action:manipulation}
+@supports(padding:max(0px)){
+  #toolbar{padding-left:max(5px,env(safe-area-inset-left));padding-right:max(5px,env(safe-area-inset-right))}
+}
+@media(max-width:800px){
+  #main{height:calc(100dvh - 48px)}
+  .panel{max-height:calc(100dvh - 48px);padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+  #moveControls{bottom:calc(20px + env(safe-area-inset-bottom))}
+  #jumpButton{bottom:calc(22px + env(safe-area-inset-bottom))}
+}
+@media(max-width:800px){
+.panel{display:none;position:absolute;z-index:5;top:48px;bottom:0;width:230px;max-width:80vw;box-shadow:0 0 20px #0008}
+#hierarchy{left:0}#inspector{right:0}.panel.open{display:block}
+#mobilePanels{display:flex;gap:5px}#status{display:none}
+}
+</style>
+</head>
+<body>
+<div id="toolbar">
+<button onclick="addObject('Cube')">+ Cube</button>
+<button onclick="addObject('Sphere')">+ Sphere</button>
+<button onclick="saveScene()">Save</button>
+<button onclick="loadScene()">Load</button>
+<button onclick="focusSelected()">Focus</button>
+<button onclick="togglePlay()" id="playButton" style="background:#267d45">START</button>
+<button id="installButton" onclick="installDeksoApp()" style="display:none;background:#62518c">Install App</button>
+<div id="mobilePanels">
+<button onclick="togglePanel('hierarchy')">Objects</button>
+<button onclick="togglePanel('inspector')">Inspector</button>
+</div>
+<div id="status">EDITOR</div>
+</div>
+
+<div id="main">
+<aside class="panel" id="hierarchy">
+<h3>HIERARCHY</h3>
+<div id="objectList"></div>
+</aside>
+<div id="viewport">
+<div id="gameHelp">WASD: Move | SPACE: Jump | E: Grab / Drop | LEFT CLICK: Throw | ESC: Stop</div>
+<div id="deathOverlay"><span>You died.</span></div>
+<div id="mobileControls">
+<div id="moveControls">
+<button id="moveUp" data-key="w">▲</button>
+<button id="moveLeft" data-key="a">◀</button>
+<button id="moveDown" data-key="s">▼</button>
+<button id="moveRight" data-key="d">▶</button>
+</div>
+<button id="jumpButton" data-key=" ">JUMP</button>
+<button id="grabButton">GRAB</button>
+<button id="throwButton">THROW</button>
+</div>
+</div>
+<aside class="panel" id="inspector">
+<h3>INSPECTOR</h3>
+<div id="inspectorContent">Select an object</div>
+</aside>
+</div>
+
+<script type="importmap">
+{
+"imports":{
+"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+}
+}
+</script>
+
+<script type="module">
+import * as THREE from "three";
+import {OrbitControls} from "three/addons/controls/OrbitControls.js";
+
+const viewport=document.getElementById("viewport");
+const scene=new THREE.Scene();
+scene.background=new THREE.Color("#17171e");
+
+const camera=new THREE.PerspectiveCamera(65,1,0.1,1000);
+camera.position.set(8,6,10);
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+viewport.appendChild(renderer.domElement);
+
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;
+controls.target.set(0,0,0);
+controls.update();
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x444455,2));
+const sunlight=new THREE.DirectionalLight(0xffffff,2);
+sunlight.position.set(5,10,7);
+scene.add(sunlight);
+
+const grid=new THREE.GridHelper(40,40,0x555566,0x303039);
+scene.add(grid);
+
+const GRAVITY=9.8;
+
+const DEFAULT_PLAYER_SETTINGS={
+moveSpeed:5,
+jumpSpeed:7,
+eyeHeight:0.7,
+mouseSensitivity:0.0025
+};
+
+const DEFAULT_GRAB_SETTINGS={
+grabDistance:5,
+holdDistance:3.2,
+throwPower:10
+};
+
+const DEFAULT_ENEMY_SETTINGS={
+moveSpeed:3,
+flying:false,
+killOnTouch:true,
+flyHeight:0
+};
+
+let objects=[];
+let selected=null;
+let counter=0;
+let playMode=false;
+let playerDead=false;
+let savedEditorState=null;
+const keys=new Set();
+
+let playerYaw=0;
+let playerPitch=0;
+let lastTouchX=0;
+let lastTouchY=0;
+let touchLooking=false;
+let heldObject=null;
+let heldOriginalGravity=false;
+
+const raycaster=new THREE.Raycaster();
+const screenCenter=new THREE.Vector2(0,0);
+
+function makeSettings(defaults,source){
+return {...defaults,...(source||{})};
+}
+
+function createObject(kind,data={}){
+let geometry;
+if(kind==="Sphere")geometry=new THREE.SphereGeometry(0.5,16,12);
+else geometry=new THREE.BoxGeometry(1,1,1);
+
+const material=new THREE.MeshStandardMaterial({
+color:data.color||"#8888aa",
+roughness:0.7,
+metalness:0
+});
+
+const mesh=new THREE.Mesh(geometry,material);
+mesh.name=data.name||kind;
+mesh.position.fromArray(data.position||[0,1,0]);
+
+const rotation=data.rotation||[0,0,0];
+mesh.rotation.set(rotation[0],rotation[1],rotation[2]);
+mesh.scale.fromArray(data.scale||[1,1,1]);
+
+mesh.userData.kind=kind;
+mesh.userData.rigidbody=data.rigidbody??false;
+mesh.userData.collider=data.collider??true;
+mesh.userData.gravity=data.gravity??false;
+mesh.userData.velocity=0;
+mesh.userData.horizontalVelocity=new THREE.Vector3();
+mesh.userData.objectGrab=data.objectGrab??false;
+
+mesh.userData.playerSettings=makeSettings(
+DEFAULT_PLAYER_SETTINGS,data.playerSettings
+);
+mesh.userData.grabSettings=makeSettings(
+DEFAULT_GRAB_SETTINGS,data.grabSettings
+);
+
+mesh.userData.enemyChase=data.enemyChase??false;
+mesh.userData.enemyChaseEnabled=data.enemyChaseEnabled??true;
+mesh.userData.enemySettings=makeSettings(
+DEFAULT_ENEMY_SETTINGS,data.enemySettings
+);
+
+scene.add(mesh);
+objects.push(mesh);
+refreshHierarchy();
+return mesh;
+}
+
+function addObject(kind){
+if(playMode)return;
+counter++;
+const obj=createObject(kind,{
+name:kind+"_"+counter,
+position:[0,2,0],
+color:kind==="Sphere"?"#55aa88":"#8888aa"
+});
+selectObject(obj);
+}
+
+createObject("Cube",{
+name:"Player",
+position:[0,1,0],
+scale:[1,2,1],
+color:"#55aaff",
+rigidbody:true,
+collider:true,
+gravity:true,
+objectGrab:false
+});
+
+createObject("Cube",{
+name:"Ground",
+position:[0,-1,0],
+scale:[12,1,12],
+color:"#555566",
+collider:true
+});
+
+selectObject(objects[0]);
+
+function refreshHierarchy(){
+const list=document.getElementById("objectList");
+list.innerHTML="";
+objects.forEach(obj=>{
+const item=document.createElement("div");
+item.className="object"+(obj===selected?" selected":"");
+item.textContent=(obj.userData.kind==="Sphere"?"● ":"■ ")+obj.name;
+item.onclick=()=>{if(!playMode)selectObject(obj)};
+list.appendChild(item);
+});
+}
+
+function selectObject(obj){
+selected=obj;
+refreshHierarchy();
+refreshInspector();
+}
+
+function vectorEditor(title,vector,callback,readCurrent){
+const container=document.createElement("div");
+container.className="field";
+const label=document.createElement("label");
+label.textContent=title;
+container.appendChild(label);
+const row=document.createElement("div");
+row.className="vector";
+
+["X","Y","Z"].forEach((axis,index)=>{
+const input=document.createElement("input");
+input.type="number";
+input.step="0.1";
+input.value=Number(vector[index].toFixed(3));
+input.addEventListener("change",()=>{
+const values=readCurrent?readCurrent():[...vector];
+const newValue=Number(input.value);
+if(!Number.isFinite(newValue)){
+input.value=values[index];
+return;
+}
+values[index]=newValue;
+callback(values);
+input.value=Number(values[index].toFixed(3));
+});
+row.appendChild(input);
+});
+container.appendChild(row);
+return container;
+}
+
+function numberField(panel,label,value,onChange,min=0,max=100,step=0.1){
+const field=document.createElement("div");
+field.className="field";
+const title=document.createElement("label");
+title.textContent=label;
+const input=document.createElement("input");
+input.type="number";
+input.min=min;
+input.max=max;
+input.step=step;
+input.value=value;
+input.addEventListener("change",()=>{
+let v=Number(input.value);
+if(!Number.isFinite(v))v=value;
+v=THREE.MathUtils.clamp(v,min,max);
+input.value=v;
+onChange(v);
+});
+field.append(title,input);
+panel.appendChild(field);
+return field;
+}
+
+function addCheckbox(panel,label,property){
+const row=document.createElement("div");
+row.className="component";
+const checkbox=document.createElement("input");
+checkbox.type="checkbox";
+checkbox.checked=selected.userData[property];
+checkbox.onchange=()=>{
+selected.userData[property]=checkbox.checked;
+if(property==="rigidbody"&&!checkbox.checked){
+selected.userData.gravity=false;
+selected.userData.velocity=0;
+selected.userData.horizontalVelocity.set(0,0,0);
+refreshInspector();
+}
+if(property==="gravity"&&!selected.userData.rigidbody){
+selected.userData.gravity=false;
+checkbox.checked=false;
+}
+};
+const text=document.createElement("label");
+text.textContent=" "+label;
+row.append(checkbox,text);
+panel.appendChild(row);
+}
+
+function scriptHeader(box,name,enabled,onToggle){
+const header=document.createElement("div");
+header.className="script-header";
+const title=document.createElement("strong");
+title.textContent=name;
+const row=document.createElement("label");
+row.style.fontSize="12px";
+row.style.color="#bbb";
+const check=document.createElement("input");
+check.type="checkbox";
+check.checked=enabled;
+check.onchange=()=>onToggle(check.checked);
+row.append(check," Enabled");
+header.append(title,row);
+box.appendChild(header);
+}
+
+function addEnemyChase(){
+if(!selected||selected.name==="Player")return;
+selected.userData.enemyChase=true;
+selected.userData.enemyChaseEnabled=true;
+selected.userData.enemySettings=makeSettings(DEFAULT_ENEMY_SETTINGS,selected.userData.enemySettings);
+
+// Сразу ставим обычного врага на высоту игрока.
+const player=findPlayer();
+if(player&&!selected.userData.enemySettings.flying){
+selected.position.y=player.position.y;
+}
+refreshInspector();
+}
+
+function removeEnemyChase(){
+if(!selected)return;
+selected.userData.enemyChase=false;
+selected.userData.enemyChaseEnabled=false;
+refreshInspector();
+}
+
+function refreshInspector(){
+const panel=document.getElementById("inspectorContent");
+panel.innerHTML="";
+if(!selected){
+panel.textContent="Select an object";
+return;
+}
+
+const heading=document.createElement("h3");
+heading.textContent=selected.name;
+panel.appendChild(heading);
+
+panel.appendChild(vectorEditor("Position",selected.position.toArray(),v=>selected.position.fromArray(v),()=>selected.position.toArray()));
+
+panel.appendChild(vectorEditor(
+"Rotation (degrees)",
+[
+THREE.MathUtils.radToDeg(selected.rotation.x),
+THREE.MathUtils.radToDeg(selected.rotation.y),
+THREE.MathUtils.radToDeg(selected.rotation.z)
+],
+v=>{
+selected.rotation.set(
+THREE.MathUtils.degToRad(v[0]),
+THREE.MathUtils.degToRad(v[1]),
+THREE.MathUtils.degToRad(v[2])
+);
+},
+()=>[
+THREE.MathUtils.radToDeg(selected.rotation.x),
+THREE.MathUtils.radToDeg(selected.rotation.y),
+THREE.MathUtils.radToDeg(selected.rotation.z)
+]
+));
+
+panel.appendChild(vectorEditor("Scale",selected.scale.toArray(),v=>selected.scale.fromArray(v),()=>selected.scale.toArray()));
+
+const colorField=document.createElement("div");
+colorField.className="field";
+const colorLabel=document.createElement("label");
+colorLabel.textContent="Color";
+const colorInput=document.createElement("input");
+colorInput.type="color";
+colorInput.value="#"+selected.material.color.getHexString();
+colorInput.oninput=()=>selected.material.color.set(colorInput.value);
+colorField.append(colorLabel,colorInput);
+panel.appendChild(colorField);
+
+const components=document.createElement("h3");
+components.textContent="COMPONENTS";
+panel.appendChild(components);
+addCheckbox(panel,"Collider","collider");
+addCheckbox(panel,"Rigidbody","rigidbody");
+addCheckbox(panel,"Use Gravity","gravity");
+
+if(selected.name==="Player"){
+const scriptsHeading=document.createElement("h3");
+scriptsHeading.textContent="PLAYER SETTINGS";
+panel.appendChild(scriptsHeading);
+const settingsBox=document.createElement("div");
+settingsBox.className="component-box";
+const settings=selected.userData.playerSettings;
+numberField(settingsBox,"Move Speed",settings.moveSpeed,v=>settings.moveSpeed=v,0,50,0.1);
+numberField(settingsBox,"Jump Speed",settings.jumpSpeed,v=>settings.jumpSpeed=v,0,30,0.1);
+numberField(settingsBox,"Eye Height",settings.eyeHeight,v=>settings.eyeHeight=v,0,5,0.05);
+numberField(settingsBox,"Mouse Sensitivity",settings.mouseSensitivity,v=>settings.mouseSensitivity=v,0.0001,0.02,0.0001);
+const note=document.createElement("div");
+note.className="setting-note";
+note.textContent="Эти параметры управляют движением и камерой игрока во время игры.";
+settingsBox.appendChild(note);
+panel.appendChild(settingsBox);
+}
+
+const scriptsHeading=document.createElement("h3");
+scriptsHeading.textContent="SCRIPTS";
+panel.appendChild(scriptsHeading);
+
+if(selected.name==="Player"){
+if(!selected.userData.objectGrab){
+const addGrab=document.createElement("button");
+addGrab.className="add-component";
+addGrab.textContent="+ ObjectGrab";
+addGrab.onclick=()=>{selected.userData.objectGrab=true;refreshInspector()};
+panel.appendChild(addGrab);
+}else{
+const scriptBox=document.createElement("div");
+scriptBox.className="component-box";
+scriptHeader(scriptBox,"ObjectGrab",true,enabled=>{
+selected.userData.objectGrab=enabled;
+if(!enabled&&heldObject)dropObject();
+refreshInspector();
+});
+const grabSettings=selected.userData.grabSettings;
+const note=document.createElement("div");
+note.className="setting-note";
+note.textContent="Настройки встроенного скрипта подбора предметов.";
+scriptBox.appendChild(note);
+numberField(scriptBox,"Grab Distance",grabSettings.grabDistance,v=>grabSettings.grabDistance=v,0.5,30,0.1);
+numberField(scriptBox,"Hold Distance",grabSettings.holdDistance,v=>grabSettings.holdDistance=v,0.5,15,0.1);
+numberField(scriptBox,"Throw Force",grabSettings.throwPower,v=>grabSettings.throwPower=v,0,50,0.5);
+panel.appendChild(scriptBox);
+const removeGrab=document.createElement("button");
+removeGrab.className="add-component";
+removeGrab.textContent="Remove ObjectGrab";
+removeGrab.onclick=()=>{selected.userData.objectGrab=false;if(heldObject)dropObject();refreshInspector()};
+panel.appendChild(removeGrab);
+}
+}
+
+if(selected.name!=="Player"&&!selected.userData.enemyChase){
+const addEnemy=document.createElement("button");
+addEnemy.className="add-component";
+addEnemy.textContent="+ EnemyChase";
+addEnemy.onclick=addEnemyChase;
+panel.appendChild(addEnemy);
+}
+
+if(selected.userData.enemyChase){
+const scriptBox=document.createElement("div");
+scriptBox.className="component-box";
+scriptHeader(scriptBox,"EnemyChase",selected.userData.enemyChaseEnabled,enabled=>{
+selected.userData.enemyChaseEnabled=enabled;
+refreshInspector();
+});
+const settings=selected.userData.enemySettings;
+const note=document.createElement("div");
+note.className="setting-note";
+note.textContent="Объект будет преследовать Player во время игры.";
+scriptBox.appendChild(note);
+const flyingRow=document.createElement("div");
+flyingRow.className="component";
+const flyingCheck=document.createElement("input");
+flyingCheck.type="checkbox";
+flyingCheck.checked=settings.flying;
+flyingCheck.onchange=()=>{
+settings.flying=flyingCheck.checked;
+if(!settings.flying){
+const player=findPlayer();
+if(player)selected.position.y=player.position.y;
+}
+};
+const flyingLabel=document.createElement("label");
+flyingLabel.textContent=" Flying";
+flyingRow.append(flyingCheck,flyingLabel);
+scriptBox.appendChild(flyingRow);
+const killRow=document.createElement("div");
+killRow.className="component";
+const killCheck=document.createElement("input");
+killCheck.type="checkbox";
+killCheck.checked=settings.killOnTouch;
+killCheck.onchange=()=>settings.killOnTouch=killCheck.checked;
+const killLabel=document.createElement("label");
+killLabel.textContent=" Kill Player on Touch";
+killRow.append(killCheck,killLabel);
+scriptBox.appendChild(killRow);
+numberField(scriptBox,"Move Speed",settings.moveSpeed,v=>settings.moveSpeed=v,0,50,0.1);
+numberField(scriptBox,"Fly Height",settings.flyHeight,v=>settings.flyHeight=v,0,30,0.1);
+panel.appendChild(scriptBox);
+const removeEnemy=document.createElement("button");
+removeEnemy.className="add-component";
+removeEnemy.textContent="Remove EnemyChase";
+removeEnemy.onclick=removeEnemyChase;
+panel.appendChild(removeEnemy);
+}
+
+const remove=document.createElement("button");
+remove.textContent="Delete Object";
+remove.className="delete";
+remove.onclick=()=>{
+if(playMode||objects.length<=1)return;
+if(selected===heldObject)heldObject=null;
+scene.remove(selected);
+selected.geometry.dispose();
+selected.material.dispose();
+objects=objects.filter(obj=>obj!==selected);
+selected=null;
+refreshHierarchy();
+refreshInspector();
+};
+panel.appendChild(remove);
+}
+
+function focusSelected(){
+if(!selected||playMode)return;
+controls.target.copy(selected.position);
+controls.update();
+}
+
+function captureScene(){
+return objects.map(obj=>({
+name:obj.name,
+kind:obj.userData.kind,
+position:obj.position.toArray(),
+rotation:[obj.rotation.x,obj.rotation.y,obj.rotation.z],
+scale:obj.scale.toArray(),
+color:"#"+obj.material.color.getHexString(),
+rigidbody:obj.userData.rigidbody,
+collider:obj.userData.collider,
+gravity:obj.userData.gravity,
+objectGrab:obj.userData.objectGrab,
+playerSettings:{...obj.userData.playerSettings},
+grabSettings:{...obj.userData.grabSettings},
+enemyChase:obj.userData.enemyChase,
+enemyChaseEnabled:obj.userData.enemyChaseEnabled,
+enemySettings:{...obj.userData.enemySettings}
+}));
+}
+
+function saveScene(){
+if(playMode)return;
+const data=captureScene();
+const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+const url=URL.createObjectURL(blob);
+const link=document.createElement("a");
+link.href=url;
+link.download="MyScene.dekso";
+link.click();
+setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+function loadScene(){
+if(playMode)return;
+const input=document.createElement("input");
+input.type="file";
+input.accept=".dekso,.json";
+input.onchange=async()=>{
+const file=input.files[0];
+if(!file)return;
+try{
+const data=JSON.parse(await file.text());
+if(!Array.isArray(data)||data.length===0)throw new Error("Invalid scene");
+disposeObjects();
+data.forEach(item=>createObject(item.kind||"Cube",item));
+counter=objects.length;
+selectObject(objects[0]);
+}catch(error){
+alert("Scene loading error: "+error.message);
+}
+};
+input.click();
+}
+
+function disposeObjects(){
+objects.forEach(obj=>{
+scene.remove(obj);
+obj.geometry.dispose();
+obj.material.dispose();
+});
+objects=[];
+selected=null;
+}
+
+function findPlayer(){
+return objects.find(obj=>obj.name==="Player");
+}
+
+function togglePlay(){
+if(!playMode)startPlay();
+else stopPlay();
+}
+
+function startPlay(){
+const player=findPlayer();
+if(!player){
+alert("В сцене нет объекта Player!");
+return;
+}
+savedEditorState=captureScene();
+keys.clear();
+heldObject=null;
+playerDead=false;
+document.getElementById("deathOverlay").style.display="none";
+playerYaw=player.rotation.y;
+playerPitch=0;
+player.userData.velocity=0;
+player.userData.rigidbody=true;
+player.userData.collider=true;
+player.userData.gravity=true;
+playMode=true;
+controls.enabled=false;
+document.getElementById("hierarchy").classList.remove("open");
+document.getElementById("inspector").classList.remove("open");
+document.getElementById("mobileControls").style.display="block";
+document.getElementById("gameHelp").style.display="block";
+document.getElementById("playButton").textContent="STOP";
+document.getElementById("playButton").style.background="#993333";
+document.getElementById("status").textContent="PLAY MODE";
+updateFirstPersonCamera();
+}
+
+function stopPlay(){
+if(!playMode)return;
+playMode=false;
+playerDead=false;
+keys.clear();
+heldObject=null;
+touchLooking=false;
+if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();
+document.getElementById("mobileControls").style.display="none";
+document.getElementById("gameHelp").style.display="none";
+document.getElementById("deathOverlay").style.display="none";
+disposeObjects();
+savedEditorState.forEach(item=>createObject(item.kind,item));
+selectObject(objects[0]);
+controls.enabled=true;
+controls.target.set(0,0,0);
+controls.update();
+document.getElementById("playButton").textContent="START";
+document.getElementById("playButton").style.background="#267d45";
+document.getElementById("status").textContent="EDITOR";
+savedEditorState=null;
+}
+
+function updateFirstPersonCamera(){
+const player=findPlayer();
+if(!player)return;
+const settings=player.userData.playerSettings;
+camera.position.set(player.position.x,player.position.y+settings.eyeHeight,player.position.z);
+camera.rotation.order="YXZ";
+camera.rotation.set(playerPitch,playerYaw,0);
+}
+
+function objectGrabEnabled(){
+const player=findPlayer();
+return !!(player&&player.userData.objectGrab);
+}
+
+function getGrabSettings(){
+const player=findPlayer();
+return player?player.userData.grabSettings:DEFAULT_GRAB_SETTINGS;
+}
+
+function getCameraDirection(){
+const direction=new THREE.Vector3();
+camera.getWorldDirection(direction);
+return direction.normalize();
+}
+
+function getGrabPosition(){
+const settings=getGrabSettings();
+return camera.position.clone().addScaledVector(getCameraDirection(),settings.holdDistance);
+}
+
+function grabObject(){
+if(!playMode||playerDead||!objectGrabEnabled())return;
+if(heldObject){dropObject();return}
+const settings=getGrabSettings();
+raycaster.setFromCamera(screenCenter,camera);
+const hits=raycaster.intersectObjects(objects,false);
+for(const hit of hits){
+const obj=hit.object;
+if(obj.name==="Player")continue;
+if(!obj.userData.collider)return;
+if(!obj.userData.rigidbody)return;
+if(hit.distance>settings.grabDistance)return;
+heldObject=obj;
+heldOriginalGravity=obj.userData.gravity;
+obj.userData.velocity=0;
+obj.userData.horizontalVelocity.set(0,0,0);
+obj.userData.gravity=false;
+updateHeldObject();
+return;
+}
+}
+
+function updateHeldObject(){
+if(!heldObject)return;
+heldObject.position.copy(getGrabPosition());
+heldObject.userData.velocity=0;
+heldObject.userData.horizontalVelocity.set(0,0,0);
+}
+
+function dropObject(){
+if(!heldObject)return;
+heldObject.userData.gravity=heldOriginalGravity;
+heldObject.userData.velocity=0;
+heldObject.userData.horizontalVelocity.set(0,0,0);
+heldObject=null;
+}
+
+function throwObject(){
+if(!playMode||playerDead||!objectGrabEnabled()||!heldObject)return;
+const obj=heldObject;
+const direction=getCameraDirection();
+const power=getGrabSettings().throwPower;
+obj.userData.gravity=true;
+obj.userData.horizontalVelocity.set(direction.x*power,0,direction.z*power);
+obj.userData.velocity=direction.y*power+2;
+heldObject=null;
+}
+
+function handleGrabInput(){
+if(!playMode||playerDead)return;
+grabObject();
+}
+
+renderer.domElement.addEventListener("click",()=>{
+if(!playMode||playerDead)return;
+if(window.matchMedia("(pointer: fine)").matches&&document.pointerLockElement!==renderer.domElement){
+renderer.domElement.requestPointerLock?.();
+}
+});
+
+document.addEventListener("mousemove",event=>{
+if(!playMode||playerDead||document.pointerLockElement!==renderer.domElement)return;
+const player=findPlayer();
+if(!player)return;
+const sensitivity=player.userData.playerSettings.mouseSensitivity;
+playerYaw-=event.movementX*sensitivity;
+playerPitch-=event.movementY*sensitivity;
+playerPitch=THREE.MathUtils.clamp(playerPitch,-1.45,1.45);
+});
+
+renderer.domElement.addEventListener("mousedown",event=>{
+if(!playMode||playerDead||event.button!==0)return;
+if(document.pointerLockElement===renderer.domElement)throwObject();
+});
+
+renderer.domElement.addEventListener("pointerdown",event=>{
+if(!playMode||playerDead||event.pointerType!=="touch")return;
+touchLooking=true;
+lastTouchX=event.clientX;
+lastTouchY=event.clientY;
+renderer.domElement.setPointerCapture(event.pointerId);
+});
+
+renderer.domElement.addEventListener("pointermove",event=>{
+if(!playMode||playerDead||!touchLooking||event.pointerType!=="touch")return;
+const player=findPlayer();
+if(!player)return;
+const sensitivity=player.userData.playerSettings.mouseSensitivity*2.4;
+const dx=event.clientX-lastTouchX;
+const dy=event.clientY-lastTouchY;
+playerYaw-=dx*sensitivity;
+playerPitch-=dy*sensitivity;
+playerPitch=THREE.MathUtils.clamp(playerPitch,-1.45,1.45);
+lastTouchX=event.clientX;
+lastTouchY=event.clientY;
+});
+
+renderer.domElement.addEventListener("pointerup",()=>touchLooking=false);
+renderer.domElement.addEventListener("pointercancel",()=>touchLooking=false);
+
+window.addEventListener("keydown",event=>{
+const key=event.key.toLowerCase();
+if(["w","a","s","d"," ","arrowup","arrowdown","arrowleft","arrowright"].includes(key))event.preventDefault();
+if(key==="escape"&&playMode){stopPlay();return}
+if(!playMode||playerDead)return;
+if(key==="e"&&!event.repeat){grabObject();return}
+keys.add(key);
+});
+
+window.addEventListener("keyup",event=>keys.delete(event.key.toLowerCase()));
+window.addEventListener("blur",()=>keys.clear());
+
+document.querySelectorAll("[data-key]").forEach(button=>{
+const key=button.dataset.key;
+button.addEventListener("pointerdown",event=>{
+if(!playMode||playerDead)return;
+event.preventDefault();
+keys.add(key);
+button.setPointerCapture(event.pointerId);
+});
+const release=event=>{event.preventDefault();keys.delete(key)};
+button.addEventListener("pointerup",release);
+button.addEventListener("pointercancel",release);
+button.addEventListener("lostpointercapture",()=>keys.delete(key));
+});
+
+document.getElementById("grabButton").addEventListener("pointerdown",event=>{
+event.preventDefault();
+handleGrabInput();
+});
+document.getElementById("throwButton").addEventListener("pointerdown",event=>{
+event.preventDefault();
+throwObject();
+});
+
+function getBounds(obj){
+obj.updateMatrixWorld(true);
+const box=new THREE.Box3().setFromObject(obj);
+return{
+minX:box.min.x,maxX:box.max.x,
+minY:box.min.y,maxY:box.max.y,
+minZ:box.min.z,maxZ:box.max.z
+};
+}
+
+function overlapsXZ(a,b){
+return a.minX<b.maxX-0.001&&a.maxX>b.minX+0.001&&a.minZ<b.maxZ-0.001&&a.maxZ>b.minZ+0.001;
+}
+
+function isGrounded(obj){
+if(!obj.userData.collider)return false;
+const bounds=getBounds(obj);
+for(const other of objects){
+if(other===obj||!other.userData.collider)continue;
+const otherBounds=getBounds(other);
+if(overlapsXZ(bounds,otherBounds)&&Math.abs(bounds.minY-otherBounds.maxY)<0.06)return true;
+}
+return false;
+}
+
+function resolveVerticalCollision(obj,previousY){
+if(!obj.userData.collider)return false;
+const bounds=getBounds(obj);
+const halfHeight=(bounds.maxY-bounds.minY)/2;
+const previousBottom=previousY-halfHeight;
+const previousTop=previousY+halfHeight;
+for(const other of objects){
+if(other===obj||!other.userData.collider)continue;
+const otherBounds=getBounds(other);
+if(!overlapsXZ(bounds,otherBounds))continue;
+if(obj.userData.velocity<=0&&previousBottom>=otherBounds.maxY-0.03&&bounds.minY<=otherBounds.maxY){
+obj.position.y+=otherBounds.maxY-bounds.minY;
+obj.userData.velocity=0;
+return true;
+}
+if(obj.userData.velocity>0&&previousTop<=otherBounds.minY+0.03&&bounds.maxY>=otherBounds.minY){
+obj.position.y-=bounds.maxY-otherBounds.minY;
+obj.userData.velocity=0;
+return true;
+}
+}
+return false;
+}
+
+function resolveHorizontalCollision(obj,oldPosition){
+if(!obj.userData.collider)return;
+const currentBounds=getBounds(obj);
+for(const other of objects){
+if(other===obj||!other.userData.collider)continue;
+const otherBounds=getBounds(other);
+const overlapY=currentBounds.minY<otherBounds.maxY&&currentBounds.maxY>otherBounds.minY;
+if(!overlapY)continue;
+const overlapX=currentBounds.minX<otherBounds.maxX&&currentBounds.maxX>otherBounds.minX;
+const overlapZ=currentBounds.minZ<otherBounds.maxZ&&currentBounds.maxZ>otherBounds.minZ;
+if(!overlapX||!overlapZ)continue;
+const dx=obj.position.x-oldPosition.x;
+const dz=obj.position.z-oldPosition.z;
+const halfX=(currentBounds.maxX-currentBounds.minX)/2;
+const halfZ=(currentBounds.maxZ-currentBounds.minZ)/2;
+if(Math.abs(dx)>=Math.abs(dz)){
+if(dx>0)obj.position.x=otherBounds.minX-halfX;
+else if(dx<0)obj.position.x=otherBounds.maxX+halfX;
+}else{
+if(dz>0)obj.position.z=otherBounds.minZ-halfZ;
+else if(dz<0)obj.position.z=otherBounds.maxZ+halfZ;
+}
+}
+}
+
+function updateRigidBody(obj,dt){
+if(!obj.userData.rigidbody||obj===heldObject)return;
+if(obj.userData.enemyChase&&obj.userData.enemyChaseEnabled&&obj.userData.enemySettings.flying)return;
+const oldPosition=obj.position.clone();
+const previousY=obj.position.y;
+const horizontal=obj.userData.horizontalVelocity;
+obj.position.x+=horizontal.x*dt;
+obj.position.z+=horizontal.z*dt;
+resolveHorizontalCollision(obj,oldPosition);
+horizontal.multiplyScalar(Math.pow(0.96,dt*60));
+if(horizontal.length()<0.08)horizontal.set(0,0,0);
+if(obj.userData.gravity)obj.userData.velocity-=GRAVITY*dt;
+obj.position.y+=obj.userData.velocity*dt;
+resolveVerticalCollision(obj,previousY);
+if(obj.position.y<-100){obj.position.y=-100;obj.userData.velocity=0}
+}
+
+function updatePlayer(dt){
+const player=findPlayer();
+if(!player)return;
+const settings=player.userData.playerSettings;
+const forward=new THREE.Vector3(-Math.sin(playerYaw),0,-Math.cos(playerYaw));
+const right=new THREE.Vector3(Math.cos(playerYaw),0,-Math.sin(playerYaw));
+const movement=new THREE.Vector3();
+if(keys.has("w"))movement.add(forward);
+if(keys.has("s"))movement.sub(forward);
+if(keys.has("d"))movement.add(right);
+if(keys.has("a"))movement.sub(right);
+if(movement.lengthSq()>0){
+movement.normalize();
+const oldPosition=player.position.clone();
+player.position.addScaledVector(movement,settings.moveSpeed*dt);
+resolveHorizontalCollision(player,oldPosition);
+}
+if(keys.has(" ")&&isGrounded(player)){
+player.userData.velocity=settings.jumpSpeed;
+keys.delete(" ");
+}
+updateRigidBody(player,dt);
+updateFirstPersonCamera();
+}
+
+function updatePhysics(dt){
+if(!playMode)return;
+const player=findPlayer();
+for(const obj of objects){
+if(obj===player||obj===heldObject)continue;
+updateRigidBody(obj,dt);
+}
+}
+
+// ИСПРАВЛЕНО: враг больше не находится над игроком.
+// Обычный враг движется на высоте центра игрока.
+function updateEnemyChasers(dt){
+if(!playMode||playerDead)return;
+
+const player=findPlayer();
+if(!player)return;
+
+for(const enemy of objects){
+if(enemy===player||!enemy.userData.enemyChase)continue;
+if(!enemy.userData.enemyChaseEnabled)continue;
+if(enemy===heldObject)continue;
+
+const settings=enemy.userData.enemySettings;
+const direction=new THREE.Vector3();
+
+if(settings.flying){
+const target=new THREE.Vector3(
+player.position.x,
+player.position.y+settings.flyHeight,
+player.position.z
+);
+direction.subVectors(target,enemy.position);
+}else{
+// Держим врага на уровне игрока.
+// Это убирает ситуацию, когда он стоит над головой.
+enemy.position.y=player.position.y;
+enemy.userData.velocity=0;
+
+direction.set(
+player.position.x-enemy.position.x,
+0,
+player.position.z-enemy.position.z
+);
+}
+
+const distance=direction.length();
+
+if(distance>0.05){
+direction.normalize();
+enemy.position.addScaledVector(direction,settings.moveSpeed*dt);
+
+if(!settings.flying){
+enemy.rotation.y=Math.atan2(-direction.x,-direction.z);
+}
+}
+}
+}
+
+// ИСПРАВЛЕНО: проверка касания с небольшим запасом по высоте.
+function checkEnemyTouches(){
+if(!playMode||playerDead)return;
+
+const player=findPlayer();
+if(!player)return;
+
+const playerBox=new THREE.Box3().setFromObject(player);
+
+for(const enemy of objects){
+if(enemy===player)continue;
+if(!enemy.userData.enemyChase||!enemy.userData.enemyChaseEnabled)continue;
+
+const settings=enemy.userData.enemySettings;
+if(!settings.killOnTouch)continue;
+
+const enemyBox=new THREE.Box3().setFromObject(enemy);
+
+// Для обычного врага допускаем небольшую разницу высоты.
+// Для летающего сохраняем обычную проверку по высоте.
+if(!settings.flying){
+enemyBox.min.y-=0.8;
+enemyBox.max.y+=0.8;
+}else{
+enemyBox.expandByScalar(0.04);
+}
+
+if(playerBox.intersectsBox(enemyBox)){
+showPlayerDead();
+return;
+}
+}
+}
+
+function showPlayerDead(){
+if(playerDead)return;
+playerDead=true;
+keys.clear();
+heldObject=null;
+touchLooking=false;
+document.getElementById("deathOverlay").style.display="flex";
+document.getElementById("status").textContent="PLAYER DEAD";
+if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();
+}
+
+function updateGrabSystem(){
+if(!heldObject)return;
+if(!objectGrabEnabled()){dropObject();return}
+updateHeldObject();
+}
+
+window.togglePanel=function(id){
+document.getElementById(id).classList.toggle("open");
+};
+
+window.addObject=addObject;
+window.saveScene=saveScene;
+window.loadScene=loadScene;
+window.focusSelected=focusSelected;
+window.togglePlay=togglePlay;
+
+function resize(){
+const width=Math.max(viewport.clientWidth,1);
+const height=Math.max(viewport.clientHeight,1);
+camera.aspect=width/height;
+camera.updateProjectionMatrix();
+renderer.setSize(width,height);
+}
+window.addEventListener("resize",resize);
+resize();
+
+let lastTime=performance.now();
+
+function animate(now){
+requestAnimationFrame(animate);
+const dt=Math.min((now-lastTime)/1000,0.033);
+lastTime=now;
+
+if(playMode&&!playerDead){
+updatePlayer(dt);
+updatePhysics(dt);
+updateEnemyChasers(dt);
+checkEnemyTouches();
+updateGrabSystem();
+}else if(!playMode){
+controls.update();
+}
+
+renderer.render(scene,camera);
+}
+requestAnimationFrame(animate);
+</script>
+
+<script>
+let deksoInstallPrompt = null;
+window.addEventListener("beforeinstallprompt", event => {
+  event.preventDefault();
+  deksoInstallPrompt = event;
+  const button = document.getElementById("installButton");
+  if (button) button.style.display = "block";
+});
+window.addEventListener("appinstalled", () => {
+  const button = document.getElementById("installButton");
+  if (button) button.style.display = "none";
+  deksoInstallPrompt = null;
+});
+async function installDeksoApp() {
+  if (deksoInstallPrompt) {
+    deksoInstallPrompt.prompt();
+    await deksoInstallPrompt.userChoice;
+    deksoInstallPrompt = null;
+    const button = document.getElementById("installButton");
+    if (button) button.style.display = "none";
+    return;
+  }
+  alert("На iPhone: открой сайт в Safari, нажми «Поделиться» -> «На экран Домой». На Android: открой меню Chrome и выбери «Установить приложение» или «Добавить на главный экран».");
+}
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(error => console.warn("Service worker:", error));
+  });
+}
+</script>
+</body>
+</html>
